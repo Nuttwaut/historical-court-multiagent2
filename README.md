@@ -1,213 +1,242 @@
-Historical Court – ระบบศาลจำลองด้วย Multi-Agent (Google ADK)
-1. บทนำ
+#  Historical Court – ระบบศาลจำลองด้วย Multi-Agent (Google ADK)
 
-โครงงานนี้พัฒนาระบบ Multi-Agent System ด้วย Google ADK เพื่อจำลองกระบวนการวิเคราะห์บุคคลหรือเหตุการณ์ทางประวัติศาสตร์ในรูปแบบ “ศาลจำลอง” (Historical Court)
+##  1) บทนำ (Introduction)
 
-แนวคิดหลักของระบบคือ
-การให้ Agent หลายตัวทำงานร่วมกันในบทบาทที่แตกต่างกัน เพื่อสร้างรายงานที่มีความสมดุล (Balanced Perspective) โดยไม่เลือกข้าง
+โครงงานนี้พัฒนาระบบ **Multi-Agent System** ด้วย **Google ADK** เพื่อจำลองกระบวนการวิเคราะห์บุคคลหรือเหตุการณ์ทางประวัติศาสตร์ในรูปแบบ **“ศาลจำลอง” (Historical Court)**
 
-ระบบแบ่งบทบาทออกเป็น 3 ฝ่ายหลัก ได้แก่
+แนวคิดหลักของระบบ คือ  ให้ Agent หลายตัวทำงานร่วมกันในบทบาทที่แตกต่างกัน เพื่อสร้างรายงานที่มีความสมดุล (Balanced Perspective) โดยไม่เลือกข้าง
 
- Agent A – The Admirer (รวบรวมข้อดี/ผลงาน)
+ระบบแบ่งบทบาทออกเป็น 3 ฝ่ายหลัก:
 
- Agent B – The Critic (รวบรวมข้อวิจารณ์/ข้อโต้แย้ง)
+-  **Agent A – The Admirer** → รวบรวมข้อดี / ผลงาน  
+-  **Agent B – The Critic** → รวบรวมข้อวิจารณ์ / ข้อโต้แย้ง  
+-  **Agent C – The Judge** → ตรวจสอบความสมดุลและควบคุม Loop  
 
- Agent C – The Judge (ตรวจสอบความสมดุลและควบคุม Loop)
+ผลลัพธ์สุดท้ายคือรายงานเชิงเปรียบเทียบที่เป็นกลาง และบันทึกลงไฟล์ `verdict.txt`
 
-ผลลัพธ์สุดท้ายคือรายงานเชิงเปรียบเทียบที่เป็นกลาง และบันทึกลงไฟล์ verdict.txt
+---
+
+##  2) แนวคิดการออกแบบระบบ (System Design Concept)
+
+ระบบนี้ออกแบบตามหลัก **Separation of Responsibility**  
+แต่ละ Agent มีหน้าที่ชัดเจน ไม่ทับซ้อนกัน
+
+###  Execution Flow (ภาพรวมลำดับการทำงาน)
+
+ลำดับการทำงาน:
+
+1. รับหัวข้อจากผู้ใช้
+2. แยกการค้นคว้าเป็น 2 มุมมองพร้อมกัน
+3. Judge ตรวจสอบความสมดุล
+4. หากข้อมูลไม่ครบ → ปรับ keyword และวนใหม่
+5. เมื่อครบถ้วน → สร้างรายงาน
+6. บันทึกผลลงไฟล์
+
+โครงสร้างนี้ช่วยให้ระบบ:
+
+-  ไม่ลำเอียง
+-  ไม่จบงานเร็วเกินไป
+-  ไม่เกิด infinite loop
+-  ควบคุม execution flow อย่างมีระบบ
+
+---
+
+#  3. โครงสร้าง Agent (Architecture Overview)
+
+Root (SequentialAgent)
+├─ Initializer
+├─ Inquiry Agent
+├─ Review Loop (LoopAgent)
+│ ├─ Parallel Investigation (ParallelAgent)
+│ │ ├─ Admirer Agent
+│ │ └─ Critic Agent
+│ └─ Judge Agent
+└─ Verdict Writer
+└─ Verdict Saver
 
 
-2. แนวคิดการออกแบบระบบ (System Design Concept)
 
-ระบบนี้ออกแบบตามหลัก Separation of Responsibility
-โดยให้แต่ละ Agent มีหน้าที่ชัดเจน ไม่ทับซ้อนกัน
+---
 
-ลำดับการทำงานของระบบเป็นดังนี้
+#  4. รายละเอียด Agent แต่ละตัว
 
-Sequential → Parallel → Loop → Verdict
+---
+
+## 4.1 Initializer (State Setup)
+
+**หน้าที่:**  
+กำหนดค่าเริ่มต้นของ session state เพื่อป้องกัน `KeyError`
+
+State ที่กำหนด เช่น:
+
+- `topic`
+- `pos_data`
+- `neg_data`
+- `loop_count`
+- `max_loops`
+
+Agent นี้ทำงานก่อน Agent อื่นเสมอ
+
+---
+
+## 4.2 Inquiry Agent (Sequential Step)
+
+**หน้าที่:**
+
+- ขอหัวข้อจากผู้ใช้
+- ตรวจสอบความถูกต้อง
+- บันทึกหัวข้อใน `topic`
+
+ต้องเรียก: 
 
 
+หากไม่เรียก tool นี้  
+Agent ถัดไปจะไม่สามารถใช้ `{topic?}` ได้
 
+---
 
-รับหัวข้อจากผู้ใช้แล้วทำการแยกการค้นคว้าเป็นสองมุมมองพร้อมกัน ตรวจสอบความสมดุลของข้อมูล
-หากข้อมูลไม่สมดุล → ปรับ keyword และค้นใหม่
-เมื่อข้อมูลครบถ้วน → สร้างรายงานและบันทึกไฟล์
+## 4.3 Admirer Agent (Parallel Step)
 
-โครงสร้างนี้ช่วยให้ระบบ ไม่ลำเอียง ไม่จบงานเร็วเกินไป ไม่เกิด infinite loop และมีการควบคุมการตัดสินใจอย่างเป็นระบบ
+**บทบาท:** ฝ่ายสนับสนุน (Positive Side)
 
-3. โครงสร้าง Agent (Agent Architecture)
+**หน้าที่:**
 
-3.1 Initializer (State Setup)
+- ค้นคว้าข้อมูลด้านบวกจาก Wikipedia
+- คีย์เวิร์ดเช่น:
+  - achievements
+  - legacy
+  - contributions
+- สรุปอย่างน้อย 3 ประเด็น
+- บันทึกลง `pos_data`
 
-หน้าที่: สร้างค่าเริ่มต้นของ session state ป้องกัน KeyError จากการเรียกตัวแปรที่ยังไม่มีค่า State ที่กำหนด เช่น
+---
 
-topic
+## 4.4 Critic Agent (Parallel Step)
 
-pos_data
+**บทบาท:** ฝ่ายวิพากษ์ (Critical Side)
 
-neg_data
+**หน้าที่:**
 
-loop_count
+- ค้นคว้าข้อมูลด้านลบ / ข้อโต้แย้ง
+- คีย์เวิร์ดเช่น:
+  - controversy
+  - criticism
+  - ethical issues
+- สรุปอย่างน้อย 3 ประเด็น
+- บันทึกลง `neg_data`
 
-max_loops
+---
 
-Agent นี้ทำงานก่อนทุก Agent เสมอ
+## 4.5 Judge Agent (Loop Controller)
 
-3.2 Inquiry Agent (Step 1 – Sequential)
-
-หน้าที่: ขอหัวข้อจากผู้ใช้ ตรวจสอบว่าหัวข้อเป็นบุคคลหรือเหตุการณ์ทางประวัติศาสตร์ บันทึกหัวข้อไว้ใน session state (topic)
-
-หลักการสำคัญ: Agent ต้องเรียก tool set_state() เพื่อเก็บค่า topic
-หากไม่เรียก tool จะทำให้ Agent ถัดไปไม่สามารถเข้าถึง {topic?} ได้
-
-3.3 Admirer Agent (Step 2 – Parallel)
-
-บทบาท: ฝ่ายสนับสนุน (The Admirer)
-
-หน้าที่: ค้นคว้าข้อมูลด้านบวกจาก Wikipedia เช่น achievements, legacy, contributions
-
-สรุปอย่างน้อย 3 ประเด็น
-
-บันทึกลง pos_data
-การเปิดมุมมองด้านบวกช่วยให้เห็นคุณค่าทางประวัติศาสตร์ของบุคคลหรือเหตุการณ์นั้น
-
-3.4 Critic Agent (Step 2 – Parallel)
-
-บทบาท: ฝ่ายวิพากษ์ (The Critic)
-
-หน้าที่: ค้นคว้าข้อมูลด้านลบหรือข้อโต้แย้ง
-
-เช่น controversy, criticism, ethical issues
-
-สรุปอย่างน้อย 3 ประเด็น
-
-บันทึกลง neg_data
-ระบบต้องเปิดพื้นที่ให้มุมมองเชิงวิพากษ์ เพื่อสร้างความสมดุลของข้อมูล
-
-3.5 Judge Agent (Step 3 – Loop Control)
-
-บทบาท: ผู้ควบคุมความสมดุล
-
-หน้าที่สำคัญ: ตรวจนับจำนวน bullet ของทั้งสองฝ่าย
-
-หากทั้งสองฝ่ายมีอย่างน้อย 3 ประเด็น → เรียก exit_loop()
-
-หากฝ่ายใดน้อยเกินไป → ปรับ keyword และวนค้นใหม่
-
-จำกัดจำนวนรอบด้วย max_loops
-
-เหตุผลที่ใช้ LoopAgent:
-เพื่อให้ระบบมีความสามารถในการตรวจสอบตนเอง (Self-Correcting Mechanism)
-
-นี่คือหัวใจของ Multi-Agent Intelligence
-
-3.6 Verdict Writer
-
-หน้าที่: สร้างรายงานแบบเป็นกลาง
-
-เปรียบเทียบข้อดีและข้อวิจารณ์
-
-ห้ามเลือกข้าง
-
-ห้ามประกาศผู้ชนะ
-
-โครงสร้างรายงานประกอบด้วย:
-
-Introduction
-
-Key Achievements
-
-Criticisms / Controversies
-
-Balanced Assessment
-
-Conclusion
-
-3.7 Verdict Saver
+**บทบาท:** ผู้ควบคุมความสมดุล
 
 หน้าที่:
 
-เรียก save_verdict()
+- ตรวจนับ bullet ของทั้งสองฝ่าย
+- หาก ≥ 3 ทั้งคู่ → เรียก `exit_loop()`
+- หากไม่ครบ → ปรับ keyword และวนใหม่
+- จำกัดรอบด้วย `max_loops`
 
-บันทึกข้อความลงไฟล์ verdict.txt
+เหตุผลที่ใช้ LoopAgent:
 
-การแยก Writer และ Saver ออกจากกัน
-ช่วยให้โครงสร้างชัดเจนและเป็นระบบมากขึ้น
+> เพื่อสร้าง Self-Correcting Mechanism  
+> ให้ระบบสามารถตรวจสอบและแก้ไขตนเองได้
 
-4. การจัดการ State (Session State Management)
+---
 
-ระบบใช้ ToolContext สำหรับจัดเก็บข้อมูลระหว่าง Agent
+## 4.6 Verdict Writer
 
-State Keys หลัก:
+หน้าที่:
 
-Key	ความหมาย
-topic	หัวข้อที่ผู้ใช้เลือก
-pos_data	ข้อมูลด้านบวก
-neg_data	ข้อมูลด้านลบ
-pos_count	จำนวน bullet ฝั่งบวก
-neg_count	จำนวน bullet ฝั่งลบ
-loop_count	จำนวนรอบที่วน
-max_loops	จำนวนรอบสูงสุด
-verdict_text	รายงานฉบับเต็ม
+- สร้างรายงานแบบเป็นกลาง
+- เปรียบเทียบข้อดีและข้อวิจารณ์
+- ห้ามเลือกข้าง
+- ห้ามประกาศผู้ชนะ
 
-การใช้ {topic?} หรือ {pos_data?}
-คือการ inject ค่า state เข้าไปใน instruction ของ Agent
+โครงสร้างรายงาน:
 
-5. หลักการควบคุม Loop
+- Introduction
+- Key Achievements
+- Criticisms / Controversies
+- Balanced Assessment
+- Conclusion
 
-ระบบห้ามจบ Loop ด้วยข้อความธรรมดา
-ต้องใช้ exit_loop() เท่านั้น
+---
+
+## 4.7 Verdict Saver
+
+หน้าที่:
+
+- เรียก `save_verdict()`
+- บันทึกไฟล์ `verdict.txt`
+
+การแยก Writer และ Saver ช่วยให้โครงสร้างชัดเจนและ modular มากขึ้น
+
+---
+
+#  5. การจัดการ State (Session State Management)
+
+ระบบใช้ `ToolContext` สำหรับเก็บข้อมูลระหว่าง Agent
+
+## State Keys
+
+| Key | ความหมาย |
+|------|-----------|
+| topic | หัวข้อ |
+| pos_data | ข้อมูลด้านบวก |
+| neg_data | ข้อมูลด้านลบ |
+| pos_count | จำนวน bullet ฝั่งบวก |
+| neg_count | จำนวน bullet ฝั่งลบ |
+| loop_count | จำนวนรอบ |
+| max_loops | จำนวนรอบสูงสุด |
+| verdict_text | รายงานฉบับเต็ม |
+
+ใช้ syntax:
+
+
+เพื่อ inject ค่าเข้า instruction
+
+---
+
+#  6. หลักการควบคุม Loop
+
+ระบบต้องจบ Loop ด้วย:
+
+
+ห้ามใช้ข้อความธรรมดาเพื่อจบ loop
 
 เหตุผล:
 
-ป้องกันการหยุดทำงานแบบไม่ตั้งใจ
+- ป้องกัน premature termination
+- ควบคุม execution flow
+- เป็นไปตามข้อกำหนดของ Google ADK
 
-ควบคุม execution flow อย่างเป็นระบบ
 
-เป็นไปตามข้อกำหนดทางเทคนิคของโจทย์
+ 
+ # จุดเด่นของระบบ
 
-6. ขั้นตอนการทำงานโดยรวม
+- ใช้ Multi-Agent จริง
+- มี Parallel execution
+- มี Loop ตรวจสอบความสมดุล
+- ใช้ Wikipedia tool
+- มี State Management ชัดเจน
+- ควบคุมการจบ Loop อย่างถูกต้อง
+- แยก Writer และ Saver อย่างเป็นระบบ
 
-ผู้ใช้ป้อนหัวข้อ
 
-ระบบแยกค้นคว้าเป็น 2 มุมมองพร้อมกัน
-
-Judge ตรวจสอบความสมดุล
-
-หากข้อมูลไม่ครบ → ปรับ keyword และวนใหม่
-
-เมื่อครบ → สร้างรายงาน
-
-บันทึก verdict.txt
-
-7. จุดเด่นของระบบ
-
-ใช้ Multi-Agent อย่างแท้จริง
-
-แบ่งบทบาทชัดเจน
-
-มี Loop ตรวจสอบความสมดุล
-
-ใช้ Wikipedia จริงในการค้นข้อมูล
-
-มี State Management ชัดเจน
-
-ควบคุมการจบ Loop อย่างถูกต้อง
-
-8. บทสรุป
+## สรุป ##
 
 ระบบ Historical Court แสดงให้เห็นว่า
-Multi-Agent System สามารถจำลองกระบวนการวิเคราะห์เชิงเหตุผลได้อย่างเป็นระบบ
+Multi-Agent System สามารถจำลองกระบวนการวิเคราะห์เชิงเหตุผลได้อย่างเป็นระบบ ผ่านการ:
+- แยกมุมมอง
+- ตรวจสอบความสมดุล
+- ควบคุมการทำงานด้วย Loop
+- สร้างรายงานที่เป็นกลาง
 
-โดยการ:
+เป้าหมายของระบบไม่ใช่เพื่อ “ตัดสินว่าใครถูกหรือผิด”  แต่เพื่อสะท้อนความซับซ้อนของประวัติศาสตร์ผ่านหลายมุมมองอย่างมีเหตุผล
 
-แยกมุมมอง
 
-ตรวจสอบความสมดุล
 
-ควบคุมการทำงานด้วย Loop
 
-สร้างรายงานที่เป็นกลาง
 
-เป้าหมายของระบบไม่ใช่เพื่อ “ตัดสินว่าใครถูกหรือผิด”
-แต่เพื่อสะท้อนความซับซ้อนของประวัติศาสตร์ผ่านหลายมุมมองอย่างมีเหตุผล
