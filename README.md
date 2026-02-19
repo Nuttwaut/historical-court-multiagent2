@@ -41,7 +41,7 @@
 
 ---
 
-#  3. โครงสร้าง Agent (Architecture Overview)
+##  3. โครงสร้าง Agent (Architecture Overview)
 
 Root (SequentialAgent)
 ├─ Initializer
@@ -58,7 +58,7 @@ Root (SequentialAgent)
 
 ---
 
-#  4. รายละเอียด Agent แต่ละตัว
+##  4. รายละเอียด Agent แต่ละตัว
 
 ---
 
@@ -175,7 +175,7 @@ Agent ถัดไปจะไม่สามารถใช้ `{topic?}` ไ�
 
 ---
 
-#  5. การจัดการ State (Session State Management)
+##  5. การจัดการ State (Session State Management)
 
 ระบบใช้ `ToolContext` สำหรับเก็บข้อมูลระหว่าง Agent
 
@@ -199,7 +199,7 @@ Agent ถัดไปจะไม่สามารถใช้ `{topic?}` ไ�
 
 ---
 
-#  6. หลักการควบคุม Loop
+## 6. หลักการควบคุม Loop
 
 ระบบต้องจบ Loop ด้วย:
 
@@ -214,7 +214,7 @@ Agent ถัดไปจะไม่สามารถใช้ `{topic?}` ไ�
 
 
  
- # จุดเด่นของระบบ
+ ## จุดเด่นของระบบ
 
 - ใช้ Multi-Agent จริง
 - มี Parallel execution
